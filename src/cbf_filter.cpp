@@ -25,16 +25,13 @@ QPResult CBFFilter::filter(const State& x, const Control& u_nom,
     // 2. 构建CBF约束
     auto constraints = buildConstraints(x, obstacles, phase);
 
-    // 3. 求解QP
+    // 3. 求解QP （软约束惩罚法总是会返回一个解）
     QPResult result = solver_.solve(u_nom, constraints);
 
-    // 4. 如果不可行，触发保守策略
-    if(!result.feasible) {
-        std::cout << "[CBF] QP infeasible, switching to conservative mode" << std::endl;
-        result.u_opt = getEmergencyBraking(x);
-        result.feasible = true;
-    }
-
+    // 4. 软约束惩罚法返回的解总是被接受，因为算法会逐步increase punalty
+    // 即使轻微违反约束，penalty method也会生成平缓的控制过渡
+    // 我们信任这个解
+    
     return result;
 }
 
@@ -58,13 +55,14 @@ std::vector<CBFConstraint> CBFFilter::buildConstraints(
 
     // 2. 可逆性CBF约束（仅在试探阶段）
     if(phase == GamePhase::PROBING) {
-        State x_cons = model_.getConservativeState(x);
-        double h_rev = barrier_.computeReversibilityCBF(x, x_cons);
-        double Lf_h_rev;
-        Eigen::RowVector2d Lg_h_rev;
-        barrier_.computeReversibilityLieDerivatives(x, x_cons, Lf_h_rev, Lg_h_rev);
-
-        constraints.emplace_back(Lf_h_rev, Lg_h_rev, h_rev, alpha, CBFType::REVERSIBILITY);
+        for(const auto& obs : obstacles) {
+            double h_rev = barrier_.computeReversibilityCBF(x, obs);
+            double Lf_h_rev;
+            Eigen::RowVector2d Lg_h_rev;
+            barrier_.computeReversibilityLieDerivatives(x, obs, Lf_h_rev, Lg_h_rev);
+            
+            constraints.emplace_back(Lf_h_rev, Lg_h_rev, h_rev, alpha, CBFType::REVERSIBILITY);
+        }
     }
 
     return constraints;

@@ -34,9 +34,15 @@ private:
     SafetyParams params_;
     Control u_min_, u_max_;
     
-    // 使用投影梯度法求解（简化实现）
-    Control projectGradientDescent(const Control& u_nom,
-                                   const std::vector<CBFConstraint>& constraints);
+    // 软约束惩罚法求解（新方法，替代投影梯度法）
+    Control penaltyMethod(const Control& u_nom,
+                         const std::vector<CBFConstraint>& constraints);
+    
+    // 计算带惩罚的目标函数值
+    double computePenaltyObjective(const Control& u,
+                                   const Control& u_nom,
+                                   const std::vector<CBFConstraint>& constraints,
+                                   double lambda) const;
     
     // 检查约束满足性
     bool checkConstraints(const Control& u, 
