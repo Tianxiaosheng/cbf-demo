@@ -33,24 +33,11 @@ struct SafetyParams {
     double a_max;           // 最大加速度
     double delta_max;       // 最大方向盘转角
     double dt;              // 时间步长
+    double time_headway;    // 速度相关安全余量
     
     SafetyParams() 
         : alpha(1.0), d_min(3.0), v_max(20.0), 
-          a_max(3.0), delta_max(0.5), dt(0.1) {}
-};
-
-// 渐进式博弈阶段
-enum class GamePhase {
-    OBSERVATION,    // 观察阶段
-    PROBING,        // 试探阶段
-    RESPONSE,       // 响应阶段
-    EXECUTION       // 执行阶段
-};
-
-// CBF约束类型
-enum class CBFType {
-    SAFETY,         // 标准安全CBF
-    REVERSIBILITY   // 可逆性CBF
+          a_max(3.0), delta_max(0.5), dt(0.1), time_headway(1.5) {}
 };
 
 // 求解结果

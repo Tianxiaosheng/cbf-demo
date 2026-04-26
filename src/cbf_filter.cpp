@@ -5,64 +5,41 @@
 namespace cbf {
 
 CBFFilter::CBFFilter(const SafetyParams& params)
-    : params_(params), barrier_(params), solver_(params), 
-      current_phase_(GamePhase::OBSERVATION) {}
+    : params_(params), barrier_(params), solver_(params) {}
 
 QPResult CBFFilter::filter(const State& x, const Control& u_nom,
-                          const std::vector<Obstacle>& obstacles,
-                          GamePhase phase) {
-    current_phase_ = phase;
-
-    // 1. 检查当前状态是否安全
+                          const std::vector<Obstacle>& obstacles) {
     if(!isSafe(x, obstacles)) {
-        std::cout << "[CBF] Warning: Current state is unsafe!" << std::endl;
         QPResult emergency;
         emergency.u_opt = getEmergencyBraking(x);
         emergency.feasible = true;
         return emergency;
     }
 
-    // 2. 构建CBF约束
-    auto constraints = buildConstraints(x, obstacles, phase);
-
-    // 3. 求解QP （软约束惩罚法总是会返回一个解）
+    auto constraints = buildConstraints(x, obstacles);
     QPResult result = solver_.solve(u_nom, constraints);
 
-    // 4. 软约束惩罚法返回的解总是被接受，因为算法会逐步increase punalty
-    // 即使轻微违反约束，penalty method也会生成平缓的控制过渡
-    // 我们信任这个解
+    if(!result.feasible) {
+        result.u_opt = getEmergencyBraking(x);
+    }
     
     return result;
 }
 
 std::vector<CBFConstraint> CBFFilter::buildConstraints(
     const State& x,
-    const std::vector<Obstacle>& obstacles,
-    GamePhase phase) {
+    const std::vector<Obstacle>& obstacles) {
 
     std::vector<CBFConstraint> constraints;
-    double alpha = barrier_.getAlphaByPhase(phase);
+    double alpha = params_.alpha;
 
-    // 1. 标准安全CBF约束（每个障碍物）
     for(const auto& obs : obstacles) {
         double h = barrier_.computeSafetyCBF(x, obs);
         double Lf_h;
         Eigen::RowVector2d Lg_h;
         barrier_.computeLieDerivatives(x, obs, Lf_h, Lg_h);
 
-        constraints.emplace_back(Lf_h, Lg_h, h, alpha, CBFType::SAFETY);
-    }
-
-    // 2. 可逆性CBF约束（仅在试探阶段）
-    if(phase == GamePhase::PROBING) {
-        for(const auto& obs : obstacles) {
-            double h_rev = barrier_.computeReversibilityCBF(x, obs);
-            double Lf_h_rev;
-            Eigen::RowVector2d Lg_h_rev;
-            barrier_.computeReversibilityLieDerivatives(x, obs, Lf_h_rev, Lg_h_rev);
-            
-            constraints.emplace_back(Lf_h_rev, Lg_h_rev, h_rev, alpha, CBFType::REVERSIBILITY);
-        }
+        constraints.emplace_back(Lf_h, Lg_h, h, alpha);
     }
 
     return constraints;
@@ -70,15 +47,15 @@ std::vector<CBFConstraint> CBFFilter::buildConstraints(
 
 bool CBFFilter::isSafe(const State& x, const std::vector<Obstacle>& obstacles) const {
     for(const auto& obs : obstacles) {
-        double h = barrier_.computeSafetyCBF(x, obs);
-        if(h < 0) {
-            return false;  // 已进入危险区域
+        const double gap = obs.x - x(0) - obs.radius;
+        if(gap <= 0.0) {
+            return false;
         }
     }
     return true;
 }
 
-Control CBFFilter::getEmergencyBraking(const State& x) const {
+Control CBFFilter::getEmergencyBraking(const State& /* x */) const {
     Control u_emergency;
     u_emergency(0) = -params_.a_max;  // 最大减速度
     u_emergency(1) = 0;                // 保持方向

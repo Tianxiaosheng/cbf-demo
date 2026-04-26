@@ -15,11 +15,7 @@ public:
     
     // 主接口：安全滤波
     QPResult filter(const State& x, const Control& u_nom, 
-                   const std::vector<Obstacle>& obstacles,
-                   GamePhase phase);
-    
-    // 设置当前阶段
-    void setPhase(GamePhase phase) { current_phase_ = phase; }
+                   const std::vector<Obstacle>& obstacles);
     
     // 获取当前安全状态
     bool isSafe(const State& x, const std::vector<Obstacle>& obstacles) const;
@@ -31,14 +27,11 @@ private:
     SafetyParams params_;
     BarrierFunction barrier_;
     QPSolver solver_;
-    VehicleModel model_;
-    GamePhase current_phase_;
     
     // 构建CBF约束列表
     std::vector<CBFConstraint> buildConstraints(
         const State& x, 
-        const std::vector<Obstacle>& obstacles,
-        GamePhase phase);
+    const std::vector<Obstacle>& obstacles);
 };
 
 } // namespace cbf

@@ -13,10 +13,9 @@ struct CBFConstraint {
     Eigen::RowVector2d Lg_h;
     double h;
     double alpha;
-    CBFType type;
     
-    CBFConstraint(double lf, const Eigen::RowVector2d& lg, double h_, double a, CBFType t)
-        : Lf_h(lf), Lg_h(lg), h(h_), alpha(a), type(t) {}
+    CBFConstraint(double lf, const Eigen::RowVector2d& lg, double h_, double a)
+        : Lf_h(lf), Lg_h(lg), h(h_), alpha(a) {}
 };
 
 class QPSolver {
@@ -34,15 +33,9 @@ private:
     SafetyParams params_;
     Control u_min_, u_max_;
     
-    // 软约束惩罚法求解（新方法，替代投影梯度法）
-    Control penaltyMethod(const Control& u_nom,
-                         const std::vector<CBFConstraint>& constraints);
-    
-    // 计算带惩罚的目标函数值
-    double computePenaltyObjective(const Control& u,
-                                   const Control& u_nom,
-                                   const std::vector<CBFConstraint>& constraints,
-                                   double lambda) const;
+    // 将名义加速度投影到满足 CBF 约束的区间
+    Control projectToSafeControl(const Control& u_nom,
+                                 const std::vector<CBFConstraint>& constraints);
     
     // 检查约束满足性
     bool checkConstraints(const Control& u, 
